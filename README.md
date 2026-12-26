@@ -20,3 +20,6 @@ This is an experimental first browser prototype. Hit detection and pad mapping n
 
 ## Deployment
 If a GitHub Pages deployment fails, start a new workflow run rather than using **Re-run failed jobs**. Re-running the failed deployment job can leave multiple `github-pages` artifacts in the same workflow run, which prevents `deploy-pages` from selecting a single artifact.
+
+
+The 3D model and acoustic sample playback are being validated on Android Chrome; camera-zone calibration remains experimental.
