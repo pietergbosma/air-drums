@@ -8,15 +8,96 @@
 import * as THREE from 'three';
 import {FilesetResolver,HandLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const $=s=>document.querySelector(s),stage=$('#stage'),video=$('#preview'),status=$('#status'),message=$('#message');let renderer,scene,camera,tracker,stream,ctx,sound=false,lastVideo=-1,hits=0,frameCount=0;const pads=[],hands=new Map(),overlay=$('#handsOverlay'),ox=overlay.getContext('2d'),diag=$('#diag');
-function init(){scene=new THREE.Scene();scene.background=new THREE.Color(0x080b12);camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(0,7,13);camera.lookAt(0,1,0);renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);stage.append(renderer.domElement);scene.add(new THREE.HemisphereLight(0xc5ddff,0x1b2535,2));let light=new THREE.DirectionalLight(0xffffff,2);light.position.set(-4,8,7);scene.add(light);let floor=new THREE.Mesh(new THREE.CircleGeometry(8,64),new THREE.MeshStandardMaterial({color:0x111a29,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.05;scene.add(floor);
-const material=(c,m=.3)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:.35});
-function drum(name,x,z,r,c){let g=new THREE.Group();g.position.set(x,0,z);let shell=new THREE.Mesh(new THREE.CylinderGeometry(r,r,r*.75,32),material(0x1b2b42,.5));shell.position.y=.53;g.add(shell);let head=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.055,32),material(c));head.position.y=.93;g.add(head);let rim=new THREE.Mesh(new THREE.TorusGeometry(r,.04,8,36),material(0xc5d1df,.8));rim.rotation.x=Math.PI/2;rim.position.y=.97;g.add(rim);scene.add(g);pads.push({name,x,z,r,head,base:head.material.color.clone(),flash:0})}
-function cymbal(name,x,z,r){let g=new THREE.Group();g.position.set(x,2.1,z);let disk=new THREE.Mesh(new THREE.CylinderGeometry(r*.88,r,.05,40),material(0xc7a64e,.85));g.add(disk);scene.add(g);pads.push({name,x,z,r,head:disk,base:disk.material.color.clone(),flash:0,cymbal:true})}
-drum('Snare',-1.25,1.15,.72,0xe8edf4);drum('Tom 1',-.35,-.1,.61,0x6ab8e8);drum('Tom 2',.65,-.1,.61,0x6ab8e8);drum('Floor tom',1.55,1.05,.72,0x6ab8e8);drum('Kick',0,2.45,.9,0x344c6b);cymbal('Hi-hat',-2.25,.25,.68);cymbal('Crash',-1.8,-1.45,.8);cymbal('Ride',1.9,-1.35,.86);
-function frame(){requestAnimationFrame(frame);for(const p of pads)if(p.flash>0){p.flash--;if(!p.flash)p.head.material.color.copy(p.base)}renderer.render(scene,camera)}frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)})}
-function enableAudio(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();sound=true;$('#sound').textContent='Geluid uit'}function toggleSound(){if(sound){sound=false;$('#sound').textContent='Geluid aan'}else{enableAudio()}}
-function play(name,v){if(!sound||!ctx)return;let t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(Math.max(.02,v*.3),t);g.gain.exponentialRampToValueAtTime(.001,t+(name==='Kick'?.32:.16));if(name==='Kick'){o.type='sine';o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.2)}else{o.type=name==='Snare'?'triangle':'square';o.frequency.value=name==='Snare'?180:name.includes('Tom')?110:name==='Floor tom'?80:name==='Hi-hat'?6000:name==='Ride'?3000:2200}o.start(t);o.stop(t+.34)}
-function strike(p,v){p.flash=12;p.head.material.color.setHex(0x55efbd);hits++;status.textContent=hits+' hits · '+p.name;diag.textContent='SLAG: '+p.name+' · kracht '+Math.round(v*100)+'% · totaal '+hits;play(p.name,v)}
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x080b12);
+ camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(0,7.2,12.8);camera.lookAt(0,1.35,.2);
+ renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.append(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xc9dcf4,0x151d2b,2.1));
+ const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,9,7);key.castShadow=true;scene.add(key);
+ const fill=new THREE.PointLight(0x6ba8e8,18,18);fill.position.set(4,4,4);scene.add(fill);
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(8,64),new THREE.MeshStandardMaterial({color:0x151d2b,roughness:.88}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;floor.receiveShadow=true;scene.add(floor);
+ const steel=new THREE.MeshStandardMaterial({color:0x9caaba,metalness:.88,roughness:.23});
+ const darkSteel=new THREE.MeshStandardMaterial({color:0x303d50,metalness:.82,roughness:.3});
+ const shellMat=new THREE.MeshStandardMaterial({color:0x5b2631,metalness:.38,roughness:.28});
+ const headMat=new THREE.MeshStandardMaterial({color:0xe8e8e2,metalness:.08,roughness:.68});
+ const cymMat=new THREE.MeshStandardMaterial({color:0xc49b43,metalness:.9,roughness:.26});
+ function tube(a,b,r,mat=steel){const d=new THREE.Vector3().subVectors(b,a),mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),10),mat);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());scene.add(mesh);return mesh}
+ function tripod(x,z,y=.12,spread=.42){tube(new THREE.Vector3(x,y,z),new THREE.Vector3(x,y+.9,z),.035);for(let i=0;i<3;i++){const a=i*Math.PI*2/3;tube(new THREE.Vector3(x,y+.2,z),new THREE.Vector3(x+Math.cos(a)*spread,y,z+Math.sin(a)*spread),.025,darkSteel)}}
+ function drum(name,x,z,r,height,color=0x5b2631,tilt=0,legs=false){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.x=tilt;scene.add(g);
+  const shell=new THREE.Mesh(new THREE.CylinderGeometry(r,r,height,48,1,true),new THREE.MeshStandardMaterial({color,metalness:.42,roughness:.3}));shell.position.y=height/2+.18;shell.castShadow=true;g.add(shell);
+  const top=new THREE.Mesh(new THREE.CircleGeometry(r*.965,48),headMat.clone());top.rotation.x=-Math.PI/2;top.position.y=height+.18;top.receiveShadow=true;g.add(top);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(r*.985,.045,10,48),steel);rim.rotation.x=Math.PI/2;rim.position.y=height+.19;g.add(rim);
+  const bottom=new THREE.Mesh(new THREE.TorusGeometry(r*.985,.035,8,48),steel);bottom.rotation.x=Math.PI/2;bottom.position.y=.2;g.add(bottom);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,xx=Math.cos(a)*(r+.018),zz=Math.sin(a)*(r+.018);const lug=new THREE.Mesh(new THREE.BoxGeometry(.075,height*.54,.075),darkSteel);lug.position.set(xx,height*.55+.18,zz);g.add(lug);const bolt=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),steel);bolt.position.set(xx,height+.2,zz);g.add(bolt)}
+  if(legs){for(let i=0;i<3;i++){const a=i*Math.PI*2/3; tube(new THREE.Vector3(x+Math.cos(a)*r*.72,.78,z+Math.sin(a)*r*.72),new THREE.Vector3(x+Math.cos(a)*r*1.08,.08,z+Math.sin(a)*r*1.08),.025)}}
+  pads.push({name,x,z,r,head:top,group:g,base:top.material.color.clone(),flash:0});
+  return g;
+ }
+ function bassDrum(){
+  const g=new THREE.Group();g.position.set(0,.68,2.1);scene.add(g);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,.95,56,1,true),shellMat);body.rotation.x=Math.PI/2;body.castShadow=true;g.add(body);
+  for(const z of [-.49,.49]){const head=new THREE.Mesh(new THREE.CircleGeometry(.875,56),new THREE.MeshStandardMaterial({color:0xe7e6df,roughness:.72}));head.position.z=z;g.add(head);const rim=new THREE.Mesh(new THREE.TorusGeometry(.89,.055,10,56),steel);rim.position.z=z;g.add(rim)}
+  const logo=new THREE.Mesh(new THREE.CircleGeometry(.2,32),new THREE.MeshStandardMaterial({color:0x293449,roughness:.7}));logo.position.set(0,0,.505);g.add(logo);
+  for(let side of [-1,1]){tube(new THREE.Vector3(side*.72,-.1,.2),new THREE.Vector3(side*.98,-.6,.6),.035,steel);const foot=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),darkSteel);foot.position.set(side*.98,.08,.6);g.add(foot)}
+  for(let i=0;i<10;i++){const a=i*Math.PI/5;const bolt=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),steel);bolt.position.set(Math.cos(a)*.9,Math.sin(a)*.9,.51);g.add(bolt)}
+  pads.push({name:'Kick',x:0,z:2.1,r:.9,head:logo,group:g,base:logo.material.color.clone(),flash:0});
+ }
+ function cymbalShape(radius){
+  const pts=[new THREE.Vector2(0,.13),new THREE.Vector2(.08,.11),new THREE.Vector2(.16,.075),new THREE.Vector2(radius*.55,.035),new THREE.Vector2(radius*.88,.012),new THREE.Vector2(radius,0),new THREE.Vector2(radius*.98,-.018),new THREE.Vector2(radius*.5,-.025),new THREE.Vector2(.08,-.035),new THREE.Vector2(0,-.035)];
+  return new THREE.LatheGeometry(pts,56);
+ }
+ function cymbal(name,x,z,r,height,lean=0){
+  tripod(x,z,.12,.48);const g=new THREE.Group();g.position.set(x,height,z);g.rotation.z=lean;scene.add(g);
+  const disk=new THREE.Mesh(cymbalShape(r),cymMat);disk.castShadow=true;g.add(disk);
+  const bell=new THREE.Mesh(new THREE.SphereGeometry(r*.12,20,12),cymMat);bell.scale.y=.35;bell.position.y=.105;g.add(bell);
+  tube(new THREE.Vector3(x,height-.18,z),new THREE.Vector3(x,height+.25,z),.045,steel);
+  const felt=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.09,16),darkSteel);felt.position.y=.2;g.add(felt);
+  pads.push({name,x,z,r,head:disk,group:g,base:disk.material.color.clone(),flash:0,cymbal:true});
+ }
+ // Bassdrum centraal, snare links, drie toms boven de bassdrum, floortom rechts.
+ bassDrum();
+ drum('Snare',-1.42,1.05,.64,.34,0x8c939b,-.08,true);
+ drum('Tom 1',-.82,.12,.48,.42,0x702d38,-.2);
+ drum('Tom 2',.05,-.05,.52,.45,0x702d38,-.18);
+ drum('Floor tom',1.55,1.15,.67,.62,0x702d38,-.05,true);
+ // Tombevestigingen en snare-/tomstandaards
+ tube(new THREE.Vector3(-.82,1.1,.12),new THREE.Vector3(-.62,1.72,.05),.035);
+ tube(new THREE.Vector3(.05,1.1,-.05),new THREE.Vector3(.1,1.75,-.08),.035);
+ tripod(-1.42,1.05,.08,.42);
+ // Hi-hat met twee schijven en pedaal
+ tripod(-2.2,.35,.1,.43);const hatLower=new THREE.Mesh(cymbalShape(.53),cymMat);hatLower.position.set(-2.2,1.55,.35);scene.add(hatLower);
+ const hatUpper=new THREE.Mesh(cymbalShape(.53),cymMat);hatUpper.position.set(-2.2,1.68,.35);scene.add(hatUpper);
+ tube(new THREE.Vector3(-2.2,.15,.35),new THREE.Vector3(-2.2,1.8,.35),.035);
+ const pedal=new THREE.Mesh(new THREE.BoxGeometry(.22,.06,.65),darkSteel);pedal.position.set(-2.2,.08,.82);scene.add(pedal);
+ pads.push({name:'Hi-hat',x:-2.2,z:.35,r:.55,head:hatUpper,group:hatUpper,base:hatUpper.material.color.clone(),flash:0,cymbal:true});
+ cymbal('Crash',-2.15,-1.35,.82,2.45,-.12);
+ cymbal('Ride',2.05,-1.15,.95,2.5,.1);
+ // Hardware details: tom mounting arms, floor-tom legs, kick pedal and beater
+ tube(new THREE.Vector3(-.25,.25,2.45),new THREE.Vector3(-.25,.8,2.45),.035);
+ const kickPedal=new THREE.Mesh(new THREE.BoxGeometry(.28,.055,.62),darkSteel);kickPedal.position.set(0,.08,2.88);scene.add(kickPedal);
+ tube(new THREE.Vector3(0,.12,2.55),new THREE.Vector3(0,.75,2.25),.025,steel);
+ const beater=new THREE.Mesh(new THREE.SphereGeometry(.12,16,12),headMat);beater.position.set(0,.76,2.23);scene.add(beater);
+ function frame(){requestAnimationFrame(frame);for(const p of pads){if(p.flash>0){p.flash--;if(p.cymbal&&p.group)p.group.rotation.z*=.96;if(!p.flash)p.head.material.color.copy(p.base)}}renderer.render(scene,camera)}
+ frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+}
+const SAMPLE_ROOT='https://cdn.jsdelivr.net/gh/sfzinstruments/karoryfer.big-rusty-drums@f07ce00df34a46b6b08375be56fe116cf15782bc/Samples/';
+const sampleFiles={
+ 'Kick':'kick_24/kick/kick/k_vl14_rr1.flac',
+ 'Snare':'snare_14/center/top/sn_center_vl10_rr1.flac',
+ 'Tom 1':'tom_14/center/cl/t14_vl6_rr1.flac',
+ 'Tom 2':'tom_15/center/cl/t15_vl7_rr1.flac',
+ 'Floor tom':'tom_22/center/cl/t22_vl7_rr1.flac',
+ 'Hi-hat':'hihat_14/tc/cl/ht_tc_vl8_rr1.flac',
+ 'Crash':'crash_17/cr/cl/cr_vl5_rr1.flac',
+ 'Ride':'ride_22/rd/cl/rd_vl10_rr1.flac'
+};
+const samples=new Map();let samplesLoading=null;
+async function loadSamples(){if(samples.size===Object.keys(sampleFiles).length)return;if(samplesLoading)return samplesLoading;samplesLoading=(async()=>{let loaded=0;for(const [name,path] of Object.entries(sampleFiles)){try{const response=await fetch(SAMPLE_ROOT+path);if(!response.ok)throw new Error('HTTP '+response.status);const data=await response.arrayBuffer();const buffer=await ctx.decodeAudioData(data);samples.set(name,buffer);loaded++;}catch(e){console.warn('Sample niet geladen:',name,e)}}status.textContent=loaded+' / 8 echte drumsamples geladen';diag.textContent=loaded===8?'Echte akoestische drumsamples geladen (CC0).':'Samples geladen: '+loaded+'/8. Controleer internet/FLAC-ondersteuning.';})();await samplesLoading;samplesLoading=null}
+function enableAudio(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();sound=true;$('#sound').textContent='Geluid uit';loadSamples()}
+function toggleSound(){if(sound){sound=false;$('#sound').textContent='Geluid aan'}else{enableAudio()}}
+function play(name,v){if(!sound||!ctx)return;const buffer=samples.get(name);if(!buffer){if(samples.size===0)diag.textContent='Drumsamples worden geladen…';return}const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=.25+Math.min(1,Math.max(0,v))*.72;src.connect(gain);gain.connect(ctx.destination);src.start()}
+function strike(p,v){p.flash=12;p.head.material.color.setHex(0x55efbd);if(p.cymbal&&p.group)p.group.rotation.z+=.12;hits++;status.textContent=hits+' hits · '+p.name;diag.textContent='SLAG: '+p.name+' · kracht '+Math.round(v*100)+'% · totaal '+hits;play(p.name,v)}
 function drawZones(){const W=overlay.width,H=overlay.height;const zones=[{name:'CRASH',x:.02,y:.18,w:.225,h:.28},{name:'TOM 1',x:.265,y:.18,w:.225,h:.28},{name:'TOM 2',x:.51,y:.18,w:.225,h:.28},{name:'RIDE',x:.755,y:.18,w:.225,h:.28},{name:'HI-HAT',x:.02,y:.56,w:.225,h:.28},{name:'SNARE',x:.265,y:.56,w:.225,h:.28},{name:'KICK',x:.51,y:.56,w:.225,h:.28},{name:'FLOOR TOM',x:.755,y:.56,w:.225,h:.28}];ox.save();ox.textAlign='center';ox.textBaseline='middle';for(const z of zones){const x=(1-z.x-z.w)*W,y=z.y*H,w=z.w*W,h=z.h*H;ox.beginPath();ox.roundRect(x,y,w,h,18);ox.fillStyle='rgba(20,80,150,.34)';ox.fill();ox.lineWidth=4;ox.strokeStyle='#7dd3fc';ox.stroke();ox.font='bold 20px system-ui';ox.lineWidth=4;ox.strokeStyle='rgba(0,0,0,.8)';ox.strokeText(z.name,x+w/2,y+h/2);ox.fillStyle='#fff';ox.fillText(z.name,x+w/2,y+h/2)}ox.restore()}function padAt(nx,ny){const zones=[{name:'Crash',x:.17,y:.22,w:.29,h:.29},{name:'Tom 1',x:.355,y:.22,w:.29,h:.29},{name:'Tom 2',x:.54,y:.22,w:.29,h:.29},{name:'Ride',x:.725,y:.22,w:.25,h:.29},{name:'Hi-hat',x:.08,y:.57,w:.27,h:.29},{name:'Snare',x:.31,y:.57,w:.27,h:.29},{name:'Kick',x:.49,y:.57,w:.27,h:.29},{name:'Floor tom',x:.72,y:.57,w:.27,h:.29}];for(const z of zones){if(nx>=z.x&&nx<=z.x+z.w&&ny>=z.y&&ny<=z.y+z.h)return pads.find(p=>p.name===z.name)||null}return null}
 async function start(){let b=$('#start');b.disabled=true;try{enableAudio();status.textContent='Camera starten…';stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:960},height:{ideal:720}},audio:false});video.srcObject=stream;await video.play();status.textContent='Handtracking laden…';let vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');const opts={baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:0.25,minHandPresenceConfidence:0.25,minTrackingConfidence:0.25};tracker=await HandLandmarker.createFromOptions(vision,opts);message.classList.add('hide');b.textContent='Camera actief';status.textContent='Handen zoeken…';detect()}catch(e){console.error(e);status.textContent='Start mislukt';message.classList.remove('hide');message.textContent='Camera/handtracking kon niet starten: '+e.message;b.disabled=false}}
 function detect(){if(!tracker)return;requestAnimationFrame(detect);if(video.readyState<2||video.currentTime===lastVideo)return;lastVideo=video.currentTime;let now=performance.now(),res;try{res=tracker.detectForVideo(video,now)}catch(e){diag.textContent='Detectiefout: '+e.message;console.error(e);return}frameCount++;ox.clearRect(0,0,overlay.width,overlay.height);drawZones();for(const lm of res.landmarks){ox.strokeStyle='#38f5b0';ox.fillStyle='#38f5b0';ox.lineWidth=4;for(const p of lm){ox.beginPath();ox.arc(p.x*overlay.width,p.y*overlay.height,5,0,Math.PI*2);ox.fill()}const edges=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];for(const [a,b] of edges){ox.beginPath();ox.moveTo(lm[a].x*overlay.width,lm[a].y*overlay.height);ox.lineTo(lm[b].x*overlay.width,lm[b].y*overlay.height);ox.stroke()}}diag.textContent='Frames: '+frameCount+' · Video: '+video.videoWidth+'×'+video.videoHeight+' · Handen: '+res.landmarks.length+' · Model: actief';let seen=new Set();for(let i=0;i<res.landmarks.length;i++){let lm=res.landmarks[i],m={x:(lm[0].x+lm[9].x+lm[5].x+lm[17].x)/4,y:(lm[0].y+lm[9].y+lm[5].y+lm[17].y)/4},id=i,prev=hands.get(id);seen.add(id);let p=padAt(1-m.x,m.y);if(prev){let dt=Math.max(.02,Math.min(.12,(now-prev.t)/1000)),down=(m.y-prev.y)/dt,moved=Math.hypot(m.x-prev.x,m.y-prev.y);if(down>.48&&moved>.012&&now-prev.hit>230&&p){strike(p,Math.min(1,Math.max(.2,down/2.2)));hands.set(id,{x:m.x,y:m.y,t:now,hit:now});continue}}hands.set(id,{x:m.x,y:m.y,t:now,hit:prev?.hit||0});if(p){ox.beginPath();ox.strokeStyle='#ffcf5a';ox.lineWidth=7;ox.arc((1-m.x)*overlay.width,m.y*overlay.height,17,0,Math.PI*2);ox.stroke()}}for(let id of hands.keys())if(!seen.has(id))hands.delete(id);status.textContent=res.landmarks.length+' handen herkend · '+hits+' hits'}
