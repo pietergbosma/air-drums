@@ -8,9 +8,12 @@ Open the page from a secure origin (GitHub Pages/HTTPS or localhost), allow came
 ## Technology
 - Three.js for the 3D drum kit
 - MediaPipe Hand Landmarker for two-hand tracking
-- Web Audio API for synthesized drum sounds
+- Web Audio API for recorded acoustic drum samples, velocity-based volume, and round-robin-ready sample playback
 
 Camera frames are processed in the browser. They are not sent to an application server. The page downloads its JavaScript libraries and hand-landmark model from their public CDNs.
+
+## Drum sound samples
+The kit uses selected close-mic FLAC one-shots from **Big Rusty Drums / Rusty Sticks** by Karoryfer Samples, distributed by [sfzinstruments](https://github.com/sfzinstruments/karoryfer.big-rusty-drums). The source is licensed **CC0 1.0**. Samples are loaded on demand from a pinned source revision; an internet connection is required. The selected sounds cover kick, snare, three toms, hi-hat, crash, and ride.
 
 ## Current prototype
 This is an experimental first browser prototype. Hit detection and pad mapping need real-device calibration and testing. It is not yet a production-ready instrument.
