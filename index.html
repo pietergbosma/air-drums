@@ -48,7 +48,7 @@ function init(){
   return new THREE.LatheGeometry(pts,56);
  }
  function cymbal(name,x,z,r,height,lean=0){
-  tripod(x,z,.12,.48);const g=new THREE.Group();g.position.set(x,height,z);g.rotation.z=lean;scene.add(g);
+  tripod(x,z,.12,.48);tube(new THREE.Vector3(x,1.02,z),new THREE.Vector3(x,height-.12,z),.035,steel);const g=new THREE.Group();g.position.set(x,height,z);g.rotation.z=lean;scene.add(g);
   const disk=new THREE.Mesh(cymbalShape(r),cymMat);disk.castShadow=true;g.add(disk);
   const bell=new THREE.Mesh(new THREE.SphereGeometry(r*.12,20,12),cymMat);bell.scale.y=.35;bell.position.y=.105;g.add(bell);
   tube(new THREE.Vector3(x,height-.18,z),new THREE.Vector3(x,height+.25,z),.045,steel);
