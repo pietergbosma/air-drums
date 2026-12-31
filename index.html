@@ -7,13 +7,13 @@
 <script type="module">
 import * as THREE from 'three';
 import {FilesetResolver,HandLandmarker,PoseLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const debugMode=false;const $=s=>document.querySelector(s),stage=$('#stage'),video=$('#preview'),status=$('#status'),message=$('#message');let renderer,scene,camera,tracker,poseTracker,stream,ctx,poseDelegate='—',handDelegate='—',sound=false,lastVideo=-1,hits=0,frameCount=0,mirrorCanvas,mirrorCtx,recording=false,lastLogAt=0,measurementStarted=null;const measurement=[];const pads=[],hands=new Map(),overlay=$('#handsOverlay'),ox=overlay.getContext('2d'),diag=$('#diag');
+const debugMode=false;const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);const $=s=>document.querySelector(s),stage=$('#stage'),video=$('#preview'),status=$('#status'),message=$('#message');let renderer,scene,camera,tracker,poseTracker,stream,ctx,poseDelegate='—',handDelegate='—',sound=false,lastVideo=-1,hits=0,frameCount=0,mirrorCanvas,mirrorCtx,recording=false,lastLogAt=0,measurementStarted=null;const measurement=[];const pads=[],hands=new Map(),overlay=$('#handsOverlay'),ox=overlay.getContext('2d'),diag=$('#diag');
 let perfLabel='';function updateDelegateStatus(){const el=$('#delegateStatus');if(el)el.textContent='Pose: '+poseDelegate+' · Hand: '+handDelegate+perfLabel;}
 function init(){
  if(debugMode){const panel=$('#debugPanel');panel.hidden=false;panel.textContent='DEBUGMODUS · alleen meten, geluid standaard uit\nWacht op camera…';$('#diag').style.top='auto';$('#diag').style.bottom='76px';$('#diag').style.left='8px';$('#diag').style.right='8px';$('#diag').style.maxWidth='none'}
  scene=new THREE.Scene();scene.background=null;
  camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(-.75,6.6,11.8);camera.lookAt(-.75,1.15,.25);
- const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);renderer=new THREE.WebGLRenderer({antialias:!mobileDevice,alpha:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,mobileDevice?1:1.5));renderer.setClearColor(0x000000,0);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=!mobileDevice;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.append(renderer.domElement);
+ renderer=new THREE.WebGLRenderer({antialias:!mobileDevice,alpha:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,mobileDevice?1:1.5));renderer.setClearColor(0x000000,0);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=!mobileDevice;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.append(renderer.domElement);
  scene.add(new THREE.HemisphereLight(0xc9dcf4,0x151d2b,2.1));
  const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(-4,9,7);key.castShadow=true;scene.add(key);
  const fill=new THREE.PointLight(0x6ba8e8,18,18);fill.position.set(4,4,4);scene.add(fill);
