@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {FilesetResolver,HandLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs';
 const debugMode=false;const mobileDevice=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);const $=s=>document.querySelector(s),stage=$('#stage'),video=$('#preview'),status=$('#status'),message=$('#message');let renderer,scene,camera,tracker,stream,ctx,vision,handBase,handDelegate='—',sound=false,lastVideo=-1,hits=0,frameCount=0,mirrorCanvas,mirrorCtx,recording=false,lastLogAt=0,measurementStarted=null,emptyHandFrames=0,handCpuFallbackTried=false;const measurement=[];const pads=[],hands=new Map(),overlay=$('#handsOverlay'),ox=overlay.getContext('2d'),diag=$('#diag');
-let perfLabel='';function updateDelegateStatus(){const el=$('#delegateStatus');if(el)el.textContent='Alleen handtracking · Hand: GPU-only+perfLabel;}
+let perfLabel='';function updateDelegateStatus(){const el=$('#delegateStatus');if(el)el.textContent='Alleen handtracking · Hand: GPU-only'+perfLabel;}
 function init(){
  if(debugMode){const panel=$('#debugPanel');panel.hidden=false;panel.textContent='DEBUGMODUS · alleen meten, geluid standaard uit\nWacht op camera…';$('#diag').style.top='auto';$('#diag').style.bottom='76px';$('#diag').style.left='8px';$('#diag').style.right='8px';$('#diag').style.maxWidth='none'}
  scene=new THREE.Scene();scene.background=null;
